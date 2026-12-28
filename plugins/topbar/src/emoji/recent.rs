@@ -2,8 +2,6 @@
 
 use super::*;
 
-const FIRST: [&str; 7] = ["🔥", "👍", "😂", "🎉", "❤️", "🦀", "🚀"]; // nothing used yet
-
 fn file() -> std::path::PathBuf { crate::appdata_file("topbar-emoji.txt") }
 
 /// The lines of `text` that are emoji of ours, each once.
@@ -16,8 +14,7 @@ fn parse(text: &str) -> Vec<&'static str> {
 }
 
 pub(super) fn load() -> Vec<&'static str> {
-    let list = std::fs::read_to_string(file()).map(|t| parse(&t)).unwrap_or_default();
-    if list.is_empty() { FIRST.to_vec() } else { list }
+    std::fs::read_to_string(file()).map(|t| parse(&t)).unwrap_or_default()
 }
 
 pub(super) fn save(list: &[&str]) {
@@ -26,7 +23,7 @@ pub(super) fn save(list: &[&str]) {
 
 #[test]
 fn saved_emoji_come_back_in_their_order() {
-    let mut used = FIRST.to_vec();
+    let mut used = vec!["🔥", "👍", "😂"];
     push_mru(&mut used, "🍕");
     assert_eq!(parse(&used.join("\n")), used);
     assert_eq!(parse("🍕\r\nnot an emoji\r\n\r\n🍕\r\n🚀"), ["🍕", "🚀"]);
