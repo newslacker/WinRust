@@ -126,6 +126,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         WIN_NUM => win_num(wp),
         WIN_ARROW => win_arrow(wp, lp == 1),
         WIN_MIN => min_windows(wp),
+        crate::focus::TOGGLE => crate::focus::controls::toggle(),
         WIN_X => start_menu(tip_cx(&bar_layout(hwnd), 0)),
         FOCUS_WIN if IsWindow(wp as HWND) != 0 => {
             bring(wp as HWND);
@@ -245,6 +246,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         WM_WTSSESSION_CHANGE => session_changed(hwnd, wp as u32),
         0x0218 if on_power_broadcast(hwnd, wp) => return 1, // WM_POWERBROADCAST
         WM_DESTROY => {
+            crate::focus::shutdown();
             taskbar::begin_shutdown();
             snapview::stop();
             tiler::close(); always_on_top::cleanup(); dim::shutdown(hwnd); outside_click::shutdown(); // the tiled windows go back where they were

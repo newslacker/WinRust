@@ -24,6 +24,7 @@ fn named(reply: &str) -> Option<(Vec<String>, bool)> {
 /// index can tell: no service for the drive, one that is too old, or too many hits.
 pub fn names_in(folder: &str, text: &str) -> Option<(Vec<String>, bool)> {
     if text.is_empty() || text.contains(['\n', LIST]) || folder.contains(['\n', LIST]) { return None; }
+    if let Some(reply) = super::everything::folder(folder, text) { return Some(reply); }
     let request = folder_request(folder, &text.to_lowercase());
     if request.len() > super::REQUEST_MAX { return None; }
     named(&ask(folder.chars().next()?.to_ascii_uppercase(), &request)?.ok()?)

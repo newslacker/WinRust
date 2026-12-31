@@ -178,9 +178,9 @@ unsafe fn paint(hw: HWND) {
     let pad_x = sc(12);
     let cell_w = (w - pad_x * 2) / COLS as i32;
     let cell_h = sc(38);
-    let query_empty = QUERY.with_borrow(|q| q.is_empty());
+    let query_empty = QUERY.with_borrow(|q| q.trim().is_empty());
 
-    if !sym_mode && query_empty && cat != 0 {
+    if !sym_mode && query_empty && cat != 0 && MRU.with_borrow(|mru| !mru.is_empty()) {
         SelectObject(mem, f_sec as _);
         text(mem, t!("Недавно использованные", "Most recently used", ar: "الأحدث استخدامًا", zh: "最近使用", es: "Usados recientemente", tw: "最近使用", uk: "Нещодавно використані", fr: "Utilisés récemment", de: "Zuletzt verwendet", tr: "Son kullanılanlar", pl: "Ostatnio używane"), RECT { left: pad_x + sc(4), top: y, right: w - pad_x, bottom: y + sc(18) }, p.dim, DT_LEFT);
         y += sc(20);

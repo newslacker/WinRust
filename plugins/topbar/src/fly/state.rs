@@ -237,6 +237,11 @@ impl QuickState {
 
 // ---------- window proc ----------
 
+/// Search already highlights the default Enter target. Arrows start there too.
+pub(super) fn start_selection_active() -> bool {
+    CHOSEN.get() || QUERY.with_borrow(|q| !q.is_empty())
+}
+
 pub(super) unsafe fn query_changed(hw: HWND) {
     close_start_letters();
     close_pin_group(hw, false);

@@ -148,6 +148,7 @@ pub(super) fn run() {
             } else if p == "month" {
                 fly::toggle_month(barmon::left() + barmon::width() / 2, barmon::top() + sc(40));
             } else if p == "start" {
+                if argv.iter().any(|arg| arg == "--preview-apps") { preview_app_buttons(); }
                 fly::preview_start(catalog.and_then(|r| r.ok()));
                 if let Ok(q) = std::env::var("OXID_PREVIEW_TYPE") {
                     fly::preview_type(&q); // as if this had been typed into the search
@@ -266,6 +267,7 @@ pub(super) fn run() {
             windows_sys::Win32::UI::Accessibility::SetWinEventHook(a, b, null_mut(), Some(win_event), 0, 0, 2);
         }
         i18n::shortcuts::reload();
+        focus::start();
         let legacy_shot = opt(Opt::ShotKey);
         if legacy_shot != 0 {
             if i18n::shortcuts::get(i18n::shortcuts::Action::BarScreenshot) == i18n::shortcuts::Action::BarScreenshot.default() {

@@ -16,6 +16,9 @@ pub(super) struct AppEntry {
     pub(super) is_group: bool,
     pub(super) loose: bool,
     pub(super) pin_search: bool, // a search-only entry for a pin absent from the app catalog
+    pub(super) taskbar_pin: bool, // taskbar shortcut identity, separate from the complete All catalog
+    pub(super) taskbar_window: isize, // unpinned taskbar button's window; zero for a saved launcher
+    pub(super) taskbar_pid: u32,
     pub(super) program: String, // the .exe it starts, lower case (`catalog::program`); "" when that says nothing about the app
     pub(super) group: Option<String>, // the folder row it is listed under: its Start menu folder, or Windows Tools
 }
@@ -72,7 +75,7 @@ impl AppEntry {
         let is_store = path_str.starts_with("shell:");
         let is_group = path_str.starts_with(GROUP);
         let group = catalog::group_of(&path_str).map(str::to_string);
-        Self { name, lower, initials, pinyin, path, path_str, path_folded, is_store, is_group, loose, pin_search: false, program: String::new(), group }
+        Self { name, lower, initials, pinyin, path, path_str, path_folded, is_store, is_group, loose, pin_search: false, taskbar_pin: false, taskbar_window: 0, taskbar_pid: 0, program: String::new(), group }
     }
 
     /// A search-only pin does not extend Start's existing administrator eligibility.
@@ -132,6 +135,9 @@ pub fn touch_keyboard() {
 mod catalog;
 mod favorites;
 mod filter;
+mod identity;
+pub(in crate::fly) mod running;
+pub(in crate::fly) mod taskbar;
 mod layout;
 mod loader;
 mod pins_io;

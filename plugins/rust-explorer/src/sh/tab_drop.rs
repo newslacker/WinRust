@@ -263,16 +263,21 @@ mod drop_tests {
     }
 
     #[test]
-    fn ctrl_copies_and_shift_moves_like_explorer() {
+    fn tab_drop_modifiers_and_default_follow_the_explicit_preference() {
         let (c, d) = (PathBuf::from(r"C:\a\x.txt"), PathBuf::from(r"D:\b"));
         let any = windows::Win32::System::Ole::DROPEFFECT(windows::Win32::System::Ole::DROPEFFECT_COPY.0 | windows::Win32::System::Ole::DROPEFFECT_MOVE.0);
-        let effect = |keys, to: &PathBuf| super::super::drop::transfer(windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS(keys), any, std::slice::from_ref(&c), to);
+        let effect = |keys, to: &PathBuf| windows::Win32::System::Ole::DROPEFFECT(crate::drop_effect::choose_with_preference(keys, any.0, std::slice::from_ref(&c), to, false));
         let copies = |keys, to: &PathBuf| effect(keys, to) == windows::Win32::System::Ole::DROPEFFECT_COPY;
         assert!(copies(0, &d)); // another drive copies
         assert!(!copies(0, &PathBuf::from(r"C:\b"))); // the same drive moves
         assert!(copies(8, &PathBuf::from(r"C:\b"))); // Ctrl
         assert!(!copies(4, &d)); // Shift
         assert!(effect(12, &d) == windows::Win32::System::Ole::DROPEFFECT_NONE); // both ask for a shortcut: never a transfer
+        let moving = |keys| crate::drop_effect::choose_with_preference(keys, any.0, std::slice::from_ref(&c), &d, true);
+        assert_eq!(moving(0), windows::Win32::System::Ole::DROPEFFECT_MOVE.0);
+        assert_eq!(moving(8), windows::Win32::System::Ole::DROPEFFECT_COPY.0);
+        assert_eq!(moving(4), windows::Win32::System::Ole::DROPEFFECT_MOVE.0);
+        assert_eq!(moving(12), windows::Win32::System::Ole::DROPEFFECT_NONE.0);
     }
 
     fn encode_descriptor_name(name: &str) -> [u16; 260] {

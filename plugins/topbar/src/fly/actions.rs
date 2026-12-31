@@ -95,6 +95,12 @@ pub(super) unsafe fn launch(i: usize) -> bool {
         InvalidateRect(FH.get(), null(), 0);
         return false; // the panel stays
     }
+    if let Some(w) = start::running::target(i, &app, GetKeyState(VK_SHIFT as i32) < 0) {
+        close_now();
+        crate::bring(w);
+        return true;
+    }
+    if start::taskbar::launch_window(&app) { return true; }
     note_windows_recent_launch(&app);
     if app.is_store {
         bump_name(&app.name); // open() counts only .lnk files

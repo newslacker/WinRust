@@ -20,6 +20,14 @@ mod toast_gate;
 mod drag;
 mod layout;
 
+/// Isolated Start preview. Rebuild app groups without loading/restoring taskband
+/// shortcuts, touching the live bar, or running the tiler's refresh side effects.
+pub(crate) unsafe fn preview_app_buttons() {
+    let mut wins: Vec<HWND> = Vec::new();
+    EnumWindows(Some(collect), &mut wins as *mut _ as LPARAM);
+    BTNS.set(build::build_buttons(wins));
+}
+
 pub(crate) use build::{refresh_buttons, in_seen_order, in_seen_order_pairs, mon_id, primary_n};
 #[cfg(test)]
 pub(crate) use build::by_monitor;

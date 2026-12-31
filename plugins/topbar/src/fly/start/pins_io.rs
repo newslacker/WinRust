@@ -189,7 +189,8 @@ fn loose_worker() -> &'static (Mutex<Option<(u64, String, isize)>>, Condvar) {
                 }
                 drop(g);
                 last_done = gen_;
-                if q.chars().count() < 2 || !rs.is_file() {
+                if q.chars().count() < 2 || (!rs.is_file() && !std::env::var_os("LOCALAPPDATA")
+                    .is_some_and(|p| PathBuf::from(p).join(r"WinRust\everything-search.enabled").is_file())) {
                     continue;
                 }
                 // straight to the service's pipe: no rs.exe process per query (and no full disk scan when the service is down)

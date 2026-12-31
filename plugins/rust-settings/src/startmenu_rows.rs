@@ -15,17 +15,25 @@ pub(super) fn rows() -> Vec<Row> {
         Row::Header(t!("Меню «Пуск»", "Start menu", ja: "スタート メニュー", pt: "Menu Iniciar", zh: "开始菜单", es: "Menú Inicio", de: "Startmenü", fr: "Menu Démarrer", tr: "Başlat menüsü", tw: "開始功能表", ko: "시작 메뉴", pl: "Menu Start").into()),
         Row::Switch(t!("Показывать все приложения списком", "Show all apps as a list", ja: "すべてのアプリを一覧で表示", pt: "Mostrar todos os apps como lista", zh: "全部应用以列表显示", es: "Mostrar todas las aplicaciones como lista", de: "Alle Apps als Liste anzeigen", fr: "Afficher toutes les applications en liste", tr: "Tüm uygulamaları liste olarak göster", tw: "全部應用程式以清單顯示", ko: "모든 앱을 목록으로 표시", pl: "Pokazuj wszystkie aplikacje jako listę").into(), list_on, Op::StartList),
         Row::Switch(t!("Группировать по первой букве названия", "Group by the first letter of the name", ja: "名前の先頭の文字でグループ化", pt: "Agrupar pela primeira letra do nome", zh: "按名称首字母分组", es: "Agrupar por la primera letra del nombre", de: "Nach dem ersten Buchstaben des Namens gruppieren", fr: "Grouper par première lettre du nom", tr: "Adın ilk harfine göre grupla", tw: "依名稱首字母分組", ko: "이름 첫 글자로 그룹화", pl: "Grupuj według pierwszej litery nazwy").into(), group_on, Op::StartGroups),
+        Row::Switch(t!("Пуск вверху по центру", "Float Start at the top center").into(), || Some(startmenu::floating()), Op::StartFloating),
+        Row::Switch(t!("Показывать закреплённые приложения вместе с открытыми", "Include closed taskbar pins with open apps").into(), || Some(startmenu::include_closed_pins()), Op::StartIncludeClosed),
     ]
 }
 
 pub(super) fn toggle(op: Op, hwnd: HWND) {
-    let mut p = startmenu::load();
-    match op {
-        Op::StartList => p.toggle_list(),
-        Op::StartGroups => p.toggle_group(),
-        _ => return,
-    }
-    let saved = startmenu::save(p);
+    let saved = if matches!(op, Op::StartFloating) {
+        startmenu::set_floating(!startmenu::floating())
+    } else if matches!(op, Op::StartIncludeClosed) {
+        startmenu::set_include_closed_pins(!startmenu::include_closed_pins())
+    } else {
+        let mut p = startmenu::load();
+        match op {
+            Op::StartList => p.toggle_list(),
+            Op::StartGroups => p.toggle_group(),
+            _ => return,
+        }
+        startmenu::save(p)
+    };
     if saved {
         startmenu::broadcast();
         // Our own displayed switches are read live from the file.

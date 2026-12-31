@@ -59,7 +59,7 @@ pub(crate) unsafe fn paint_start_win7(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: 
         let sel = SEL.get() == pin_n + i;
         let is_hot = over == Some(Act::App(i));
         draw_row(dc, rc, sel, is_hot, p);
-        draw_app_row(dc, rc, app);
+        draw_app_row(dc, rc, app, i);
     }
     RestoreDC(dc, saved);
 
@@ -209,10 +209,11 @@ unsafe fn draw_row_icon(dc: HDC, rc: RECT, ic: HICON, px: i32) {
 }
 
 /// Draw an app row: icon + name.
-unsafe fn draw_app_row(dc: HDC, rc: RECT, app: &crate::fly::start::AppEntry) {
+unsafe fn draw_app_row(dc: HDC, rc: RECT, app: &crate::fly::start::AppEntry, i: usize) {
     let px = start_icon_sizes().list;
     draw_row_icon(dc, rc, cached_icon(&app.path, px), px);
-    text(dc, &app.name, RECT { left: rc.left + sc(52), top: rc.top, right: rc.right - sc(12), bottom: rc.bottom }, pal().text, DT_LEFT | DT_VCENTER);
+    let name = crate::fly::start::running::label(i, app);
+    text(dc, &name, RECT { left: rc.left + sc(52), top: rc.top, right: rc.right - sc(12), bottom: rc.bottom }, pal().text, DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
 }
 
 /// Draw one link row in the right column: icon + label.

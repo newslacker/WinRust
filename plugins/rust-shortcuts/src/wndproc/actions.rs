@@ -138,6 +138,13 @@ pub(super) unsafe fn record_key(hwnd: HWND, act: Action, vk: u32) {
         return;
     }
     let s = Shortcut::new(mods, vk);
+    if act == Action::StartCloseSelected && !act.accepts_binding(s) {
+        APP.with_borrow_mut(|a| {
+            a.status = Some((t!("Используйте Ctrl, Alt или функциональную клавишу", "Use Ctrl, Alt or a function key so you can still type in Start").into(), true));
+        });
+        InvalidateRect(hwnd, null(), 0);
+        return;
+    }
     if act.global() && !s.valid_global() {
         APP.with_borrow_mut(|a| {
             a.status = Some((t!("Глобальной клавише нужен модификатор (Win / Ctrl / Alt / Shift)", "A global shortcut needs Win, Ctrl, Alt or Shift", ar: "يحتاج الاختصار العام إلى Win أو Ctrl أو Alt أو Shift", ja: "グローバルショートカットには Win / Ctrl / Alt / Shift が必要です", pt: "Um atalho global precisa de Win, Ctrl, Alt ou Shift", zh: "全局快捷键需要包含 Win / Ctrl / Alt / Shift 修饰键", es: "Un atajo global necesita Win, Ctrl, Alt o Shift", tw: "全域快速鍵必須包含修飾鍵（Win / Ctrl / Alt / Shift）", uk: "Глобальній клавіші потрібен модифікатор (Win / Ctrl / Alt / Shift)", fr: "Un raccourci global doit contenir Win, Ctrl, Alt ou Shift", de: "Ein globales Tastenkürzel braucht Win, Strg, Alt oder Umschalt", tr: "Genel bir kısayolda Win, Ctrl, Alt veya Shift olmalı", pl: "Globalny skrót wymaga klawisza Win, Ctrl, Alt lub Shift").into(), true));

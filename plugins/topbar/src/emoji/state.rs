@@ -173,8 +173,9 @@ pub(super) unsafe fn pick_char(ch: &'static str) {
     if inputs.is_empty() || SendInput(inputs.len() as u32, inputs.as_ptr(), size_of::<INPUT>() as i32) == 0 {
         return;
     }
-    if !SYM_MODE.get() && (CAT.get() != 0 || QUERY.with_borrow(|q| !q.is_empty())) {
+    if !SYM_MODE.get() {
         MRU.with_borrow_mut(|v| { push_mru(v, ch); super::recent::save(v); });
+        follow_recent_pick();
         let hw = HW.get();
         if !hw.is_null() { InvalidateRect(hw, null(), 0); }
     }
@@ -262,11 +263,7 @@ pub unsafe fn show() {
 
     let target = GetForegroundWindow();
     TARGET.set(target);
-    SEL.set(0);
-    SCROLL.set(0);
-    HOVER.set(None);
-    SEL_ALL.set(false);
-    QUERY.with_borrow_mut(|q| q.clear());
+    reset_for_open();
 
     let anchor = anchor(target);
     let (mut dpi, mut dy) = (96, 96);
@@ -298,9 +295,88 @@ pub unsafe fn show() {
     InvalidateRect(hw, null(), 0);
 }
 
+fn follow_recent_pick() {
+    if CAT.get() == 0 && QUERY.with_borrow(|q| q.trim().is_empty()) {
+        SEL.set(0); // keep the inserted emoji highlighted as it moves to the front
+        SCROLL.set(0);
+    }
+}
+
+fn reset_for_open() {
+    if !SYM_MODE.get() {
+        CAT.set(MRU.with_borrow(|mru| if mru.is_empty() { 1 } else { 0 }));
+    }
+    SEL.set(0);
+    SCROLL.set(0);
+    HOVER.set(None);
+    SEL_ALL.set(false);
+    QUERY.with_borrow_mut(|q| q.clear());
+}
+
 #[cfg(test)]
 mod cache_tests {
     use super::*;
+
+    #[test]
+    fn opening_emoji_selects_newest_recent_and_arrows_navigate_that_grid() {
+        SYM_MODE.set(false);
+        CAT.set(4); // a category browsed on the previous opening
+        SEL.set(12);
+        SCROLL.set(3);
+        QUERY.with_borrow_mut(|q| *q = "pizza".into());
+        MRU.with_borrow_mut(|mru| *mru = vec!["🚀", "🔥", "👍", "😂", "🎉", "🦀", "🍕", "😀"]);
+
+        reset_for_open();
+
+        assert_eq!(CAT.get(), 0);
+        assert_eq!((SEL.get(), SCROLL.get()), (0, 0));
+        let items = QUERY.with_borrow(|q| MRU.with_borrow(|mru| filter_items(false, CAT.get(), q, mru)));
+        assert_eq!(items[SEL.get()], "🚀"); // Enter's selected item
+        for (key, expected) in [(VK_RIGHT, "🔥"), (VK_LEFT, "🚀"), (VK_DOWN, "😀"), (VK_UP, "🚀")] {
+            let (sel, scroll) = arrow(key, SEL.get(), SCROLL.get(), 4, items.len());
+            SEL.set(sel);
+            SCROLL.set(scroll);
+            assert_eq!(items[SEL.get()], expected);
+        }
+        CAT.set(3);
+        reset_for_open();
+        assert_eq!(CAT.get(), 0);
+        assert_eq!(SEL.get(), 0);
+    }
+
+    #[test]
+    fn recent_selection_follows_a_pick_only_outside_search_results() {
+        CAT.set(0);
+        SEL.set(2);
+        QUERY.with_borrow_mut(|q| *q = "heart".into());
+        follow_recent_pick();
+        assert_eq!(SEL.get(), 2);
+        QUERY.with_borrow_mut(|q| *q = " ".into());
+        follow_recent_pick();
+        assert_eq!(SEL.get(), 0);
+    }
+
+    #[test]
+    fn opening_without_history_uses_smileys_and_preserves_symbols_mode() {
+        MRU.with_borrow_mut(|mru| mru.clear());
+        SYM_MODE.set(false);
+        CAT.set(8);
+        reset_for_open();
+        assert_eq!(CAT.get(), 1);
+        assert!(!filter_items(false, CAT.get(), "", &[]).is_empty());
+
+        SYM_MODE.set(true);
+        CAT.set(8);
+        reset_for_open();
+        assert!(SYM_MODE.get());
+        assert_eq!(CAT.get(), 8);
+        assert_eq!(filter_items(true, CAT.get(), "", &[]), SYMBOLS.iter().map(|e| e.ch).collect::<Vec<_>>());
+
+        SYM_MODE.set(false);
+        MRU.with_borrow_mut(|mru| *mru = vec!["🔥"]);
+        reset_for_open();
+        assert_eq!(CAT.get(), 0);
+    }
 
     #[test]
     fn reuses_equivalent_searches_and_refreshes_changed_inputs() {

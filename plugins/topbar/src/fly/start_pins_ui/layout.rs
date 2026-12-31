@@ -16,6 +16,7 @@ pub(in crate::fly) fn max_scroll_y(content_h: i32) -> i32 {
 }
 
 pub(in crate::fly) fn visible_pin_count(query_empty: bool) -> usize {
+    if start::taskbar::enabled() { return 0; }
     let pin_count = if query_empty { lock_pins().items.len() } else { 0 };
     crate::start_pins::visible_pin_count(crate::opt(crate::Opt::NoStartPins), query_empty, pin_count)
 }
@@ -23,6 +24,10 @@ pub(in crate::fly) fn visible_pin_count(query_empty: bool) -> usize {
 /// Apps listed under an expanded Start folder shift right by half a Start list icon, so the folder reads as their parent.
 fn folder_indent() -> i32 {
     (START_LIST_ICON_PX / 2).max(1)
+}
+
+fn pinned_heading() -> &'static str {
+    t!("Закреплённые", "Pinned", ar: "المثبتة", ja: "ピン留め済み", pt: "Fixados", zh: "已固定", cs: "Připnuto", es: "Anclados", de: "Angeheftet", fr: "Épinglés", tr: "Sabitlenenler", tw: "已釘選", ko: "고정됨", uk: "Закріплені", pl: "Przypięte")
 }
 
 // Keep the six columns aligned with Pinned and the optional All grid, even for one shortcut.
@@ -57,7 +62,8 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
     let f = filtered(); // already in display order: never reorder it here, the row numbers are what gets launched
     let recent_count = SEG.get().n;
     let profile = start_index::profile_for(start_index::system_locale());
-    let horizontal_recent = crate::start_recent_layout() == crate::StartRecentLayout::Horizontal;
+    let taskbar_pins = start::taskbar::enabled() && query_empty;
+    let horizontal_recent = !taskbar_pins && crate::start_recent_layout() == crate::StartRecentLayout::Horizontal;
     let app_count = f.len();
     let mut nodes = Vec::with_capacity(pin_count + app_count + 32);
     let mut sections: Vec<(String, i32)> = Vec::new();
@@ -65,20 +71,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
 
     if query_empty && pin_count > 0 {
         nodes.push(StartNode::SectionHeader {
-            text: t!(
-                "Закреплённые",
-                "Pinned", ar: "المثبتة",
-                ja: "ピン留め済み",
-                pt: "Fixados",
-                zh: "已固定",
-                cs: "Připnuto",
-                es: "Anclados",
-                de: "Angeheftet",
-                fr: "Épinglés",
-                tr: "Sabitlenenler",
-                tw: "已釘選",
-                ko: "고정됨", uk: "Закріплені", pl: "Przypięte"
-            ),
+            text: pinned_heading(),
             top: y,
             bottom: y + START_HEADER_H,
         });
@@ -101,7 +94,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
 
     if recent_count > 0 {
         nodes.push(StartNode::SectionHeader {
-            text: t!("Недавние", "Recent", ar: "الأخيرة", zh: "最近使用", es: "Recientes", tw: "最近使用", uk: "Нещодавні", fr: "Récentes", de: "Zuletzt verwendet", tr: "Son kullanılanlar", pl: "Ostatnie"),
+            text: if taskbar_pins { start::taskbar::heading() } else { t!("Недавние", "Recent", ar: "الأخيرة", zh: "最近使用", es: "Recientes", tw: "最近使用", uk: "Нещодавні", fr: "Récentes", de: "Zuletzt verwendet", tr: "Son kullanılanlar", pl: "Ostatnie") },
             top: y,
             bottom: y + START_HEADER_H,
         });
@@ -121,7 +114,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
         if horizontal_recent {
             y += RECENT_H;
         }
-        y += SECTION_GAP;
+        y += if taskbar_pins { 8 } else { SECTION_GAP };
     }
 
     if query_empty {

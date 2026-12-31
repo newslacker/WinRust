@@ -36,13 +36,19 @@ pub(super) fn desktop_drag(ctrl: bool, alt: bool, shift: bool, over_folder: bool
 pub(super) fn rearranges_icons(plan: DesktopDrag) -> bool { plan == DesktopDrag::Default }
 
 pub(super) fn choose(keys: u32, allowed: u32, paths: &[PathBuf], to: &Path) -> u32 {
+    choose_with_preference(keys, allowed, paths, to, crate::move_across_drives::enabled())
+}
+
+/// The local preference affects plain file drags only. Explicit modifier choices
+/// and the operations offered by the source take precedence.
+pub(crate) fn choose_with_preference(keys: u32, allowed: u32, paths: &[PathBuf], to: &Path, move_across: bool) -> u32 {
     if paths.is_empty() || keys & ALT != 0 || keys & (CTRL | SHIFT) == CTRL | SHIFT {
         return 0; // a shortcut request must never turn into a file transfer
     }
     let same = paths.iter().all(|p| p.components().next() == to.components().next());
     let effect = if keys & CTRL != 0 {
         COPY
-    } else if keys & SHIFT != 0 || (same && allowed & MOVE != 0) {
+    } else if keys & SHIFT != 0 || ((same || move_across) && allowed & MOVE != 0) {
         MOVE
     } else {
         COPY
@@ -59,7 +65,7 @@ pub(super) fn choose(keys: u32, allowed: u32, paths: &[PathBuf], to: &Path) -> u
 mod tests {
     use super::*;
     fn drive(keys: u32, mask: u32, to: &str) -> u32 {
-        choose(keys, mask, &[PathBuf::from(r"C:\src\a.txt")], Path::new(to))
+        choose_with_preference(keys, mask, &[PathBuf::from(r"C:\src\a.txt")], Path::new(to), false)
     }
     #[test]
     fn shift_moves_between_drives_and_ctrl_copies_locally() {
@@ -72,7 +78,7 @@ mod tests {
     fn mixed_drives_default_to_copy_in_either_order() {
         let mut files = [PathBuf::from(r"C:\a"), PathBuf::from(r"D:\b")];
         for _ in 0..2 {
-            assert_eq!(choose(0, 3, &files, Path::new(r"C:\out")), COPY);
+            assert_eq!(choose_with_preference(0, 3, &files, Path::new(r"C:\out"), false), COPY);
             files.reverse();
         }
     }
@@ -84,7 +90,31 @@ mod tests {
         assert_eq!(drive(SHIFT, COPY, r"D:\out"), 0);
         assert_eq!(drive(CTRL | SHIFT, 7, r"C:\out"), 0);
         assert_eq!(drive(ALT, 7, r"C:\out"), 0);
-        assert_eq!(choose(0, 3, &[], Path::new(r"C:\out")), 0);
+        assert_eq!(choose_with_preference(0, 3, &[], Path::new(r"C:\out"), false), 0);
+    }
+    #[test]
+    fn move_preference_handles_drive_folders_mixed_sources_and_modifiers() {
+        let downloads = [PathBuf::from(r"C:\Users\me\Downloads\project")];
+        let google = Path::new(r"I:\My Drive\Projects");
+        let effect = |keys, allowed| choose_with_preference(keys, allowed, &downloads, google, true);
+        assert_eq!(effect(0, COPY | MOVE), MOVE);
+        assert_eq!(effect(CTRL, COPY | MOVE), COPY);
+        assert_eq!(effect(SHIFT, COPY | MOVE), MOVE);
+        assert_eq!(effect(0, COPY), COPY);
+        assert_eq!(effect(0, MOVE), MOVE);
+        assert_eq!(effect(CTRL, MOVE), 0);
+        assert_eq!(effect(SHIFT, COPY), 0);
+        assert_eq!(effect(ALT, COPY | MOVE | LINK), 0);
+        assert_eq!(effect(CTRL | SHIFT, COPY | MOVE | LINK), 0);
+        assert_eq!(effect(0, LINK), 0);
+        assert_eq!(effect(0, 0), 0);
+        assert_eq!(choose_with_preference(0, COPY | MOVE, &[], google, true), 0);
+        let mut mixed = [PathBuf::from(r"C:\Downloads\a.txt"), PathBuf::from(r"D:\Downloads\b.txt")];
+        for _ in 0..2 {
+            assert_eq!(choose_with_preference(0, COPY | MOVE, &mixed, google, true), MOVE);
+            assert_eq!(choose_with_preference(0, COPY | MOVE, &mixed, google, false), COPY);
+            mixed.reverse();
+        }
     }
     #[test]
     fn alt_and_ctrl_shift_ask_for_a_shortcut_only_when_the_source_offers_links() {
@@ -135,9 +165,11 @@ mod tests {
         for mask in 0..8 {
             for keys in 0..64 {
                 for dir in [r"C:\out", r"D:\out"] {
-                    let e = drive(keys, mask, dir);
-                    assert_eq!(e & !mask, 0);
-                    assert!(matches!(e, 0 | COPY | MOVE));
+                    for move_across in [false, true] {
+                        let e = choose_with_preference(keys, mask, &[PathBuf::from(r"C:\src\a.txt")], Path::new(dir), move_across);
+                        assert_eq!(e & !mask, 0);
+                        assert!(matches!(e, 0 | COPY | MOVE));
+                    }
                 }
             }
         }

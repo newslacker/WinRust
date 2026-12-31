@@ -248,7 +248,9 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
     }
     // Win+. / Win+;: emoji picker is Explorer's; without it, ours (#581)
     // (a shortcut of the user's own is ours also while Explorer runs: Explorer does not know it)
-    if matches_emoji_hook(&sc::cached_table(), cur, k.vkCode, EXPLORER_UP.load(Relaxed), opt(Opt::NoEmoji) != 0) {
+    static PORTABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let portable = *PORTABLE.get_or_init(|| std::env::var_os("WINRUST_PORTABLE_FILES").is_some_and(|v| v == "1"));
+    if matches_emoji_hook(&sc::cached_table(), cur, k.vkCode, EXPLORER_UP.load(Relaxed) && !portable, opt(Opt::NoEmoji) != 0) {
         if first_press(&WIN_HELD, k.vkCode, down0) {
             eat_win();
             PostMessageW(BAR.load(Relaxed) as HWND, WIN_EMOJI, 0, 0);
@@ -271,6 +273,13 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
         if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
             eat_win();
             PostMessageW(BAR.load(Relaxed) as HWND, WIN_TAB, 0, 0);
+        }
+        return true;
+    }
+    if is(Action::BarFocusMode) {
+        if down0 {
+            eat_win();
+            PostMessageW(BAR.load(Relaxed) as HWND, crate::focus::TOGGLE, 0, 0);
         }
         return true;
     }

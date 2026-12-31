@@ -17,7 +17,8 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
         SelectObject(dc, f_glyph);
         text(dc, "\u{E721}", r(28, 20, 56, 56), pal().dim, DT_CENTER);
         SelectObject(dc, f_txt);
-        let field = r(64, 20, if show_start_kbd() { w - 64 } else { w - 28 }, 56);
+        let end = if show_start_kbd() { w - 64 } else { w - 28 };
+        let field = r(64, 20, end, 56);
         if !ime::paint(dc, &q, field) {
             text(dc, t!("Введите для поиска", "Type to search apps", ja: "アプリを検索", pt: "Digite para pesquisar apps", zh: "输入以搜索应用", es: "Escribe para buscar aplicaciones", de: "Tippen, um Apps zu suchen", fr: "Saisissez du texte pour rechercher des applications", tr: "Uygulama aramak için yazın", tw: "輸入以搜尋應用程式", uk: "Введіть для пошуку програм", ar: "اكتب للبحث في التطبيقات", pl: "Pisz, aby wyszukać aplikacje"), field, pal().dim, DT_LEFT);
         }
@@ -53,7 +54,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     let drop_preview = active_drag.and_then(|d| pin_drop_preview(w, d));
     warm_pin_names(&pin_items);
     let apps = lock_apps();
-    let chosen = CHOSEN.get();
+    let chosen = start_selection_active();
     let saved = SaveDC(dc);
     IntersectClipRect(dc, 0, sc(vp_top), sc(w), sc(vp_bot));
 
@@ -148,7 +149,8 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     text(dc, if folder == Some(lock_open_group().as_str()) { "\u{E70D}" } else { "\u{E8B7}" }, at, pal().accent, DT_CENTER);
                     SelectObject(dc, f_txt);
                 } else {
-                    let ic = cached_icon(&app.path, icons.pin);
+                    let taskbar_icon = crate::fly::start::taskbar::icon(app);
+                    let ic = if taskbar_icon.is_null() { cached_icon(&app.path, icons.pin) } else { taskbar_icon };
                     if !ic.is_null() {
                         let (ix, iy) = if *tile { ((rc.left + rc.right - icon_size) / 2, rc.top + sc(if recent { 7 } else { 10 })) } else { (rc.left + sc(12), (rc.top + rc.bottom - icon_size) / 2) };
                         crate::mac::draw_icon(dc, ic, ix as f32, iy as f32, icon_size as f32, 0.0);
@@ -163,7 +165,21 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     continue;
                 }
                 let kind = if sel && !q.is_empty() { "Enter ↵" } else if app.is_store { t!("Приложение", "App", ar: "تطبيق", ja: "アプリ", pt: "App", ar: "تطبيق", zh: "应用", es: "Aplicación", fr: "Application", tr: "Uygulama", tw: "應用程式", uk: "Програма", de: "App", pl: "Aplikacja") } else { "" };
-                draw_list_row_text(dc, rc, rc.left + sc(46), &app.name, kind, f_txt, f_small);
+                let name = crate::fly::start::running::label(*idx, app);
+                let kind = if !q.is_empty() || (app.taskbar_pin && sel) {
+                    match (crate::fly::start::running::is_running(*idx, app), sel) {
+                        (true, true) => "Switch ↵",
+                        (false, true) => "Launch ↵",
+                        (true, false) => "Switch",
+                        (false, false) => "Launch",
+                    }
+                } else if app.taskbar_pin { "" } else { kind };
+                let hint;
+                let kind = if sel && crate::fly::start::taskbar::enabled() {
+                    hint = crate::fly::start_close::remember(*idx, app, kind);
+                    &hint
+                } else { kind };
+                draw_list_row_text(dc, rc, rc.left + sc(46), &name, kind, f_txt, f_small);
             }
         }
     }

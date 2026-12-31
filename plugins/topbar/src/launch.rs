@@ -120,11 +120,34 @@ pub(super) unsafe fn start_menu(cx: i32) {
         targets.push(*to);
         letters.push(k);
     }
+    // Keep this available on machines with an older (or absent) Settings app.
+    let floating = i18n::startmenu::floating();
+    let position = if floating { t!("Пуск у панели задач", "Dock Start to taskbar") }
+        else { t!("Пуск вверху по центру", "Float Start at top center") };
+    items.push(fly::MItem::new(position).sep());
+    targets.push("!position");
+    letters.push("");
+    let pins = i18n::startmenu::include_closed_pins();
+    items.push(fly::MItem::new(if pins { t!("Пуск: только открытые", "Start: show open only") }
+        else { t!("Пуск: закреплённые и открытые", "Start: show pinned + open") }));
+    targets.push("!start-pins");
+    letters.push("");
+    items.push(fly::MItem::new(crate::focus::controls::label()).hint("›").sep());
+    targets.push("!focus");
+    letters.push("");
     let head = (null_mut(), "\u{E700}", t!("Пуск", "Start", ar: "ابدأ", ja: "開始", pt: "Iniciar", zh: "启动", es: "Iniciar", fr: "Démarrer", tr: "Başlat", tw: "開始", uk: "Пуск", de: "Start", pl: "Start").to_string(), String::new());
     fly::menu(cx, Some(head), items, move |i| {
         let Some(&to) = targets.get(i) else { return };
         let quiet = |c: &mut Command| { let _ = c.creation_flags(NO_WINDOW).spawn(); };
         match to {
+            "!focus" => crate::focus::controls::menu(cx),
+            "!position" | "!start-pins" => {
+                let saved = if to == "!position" { i18n::startmenu::set_floating(!floating) }
+                    else { i18n::startmenu::set_include_closed_pins(!pins) };
+                if !saved {
+                    MessageBoxW(null_mut(), wide(t!("Не удалось сохранить настройки меню", "Could not save Start settings")).as_ptr(), wide(t!("Пуск", "Start")).as_ptr(), MB_ICONERROR);
+                }
+            }
             "!term" => open_terminal(),
             "!term_admin" => open_terminal_admin(),
             "!run" => run_box(),
@@ -176,7 +199,9 @@ pub(crate) unsafe fn open_files_shortcut() {
         .filter(|v| !v.is_empty())
         .map(|a| PathBuf::from(a).join(r"rust-explorer\start-dir.txt"))
         .is_some_and(|p| has_custom_start_dir(&p));
-    if let Some(rx) = files_shortcut_replacement(i18n::replacement_file_manager(), custom) {
+    // Portable installs deliberately leave Windows folder associations alone.
+    let portable = std::env::var_os("WINRUST_PORTABLE_FILES").is_some_and(|v| v == "1");
+    if let Some(rx) = files_shortcut_replacement(i18n::replacement_file_manager(), custom || portable) {
         open_file_manager(&rx, false);
     } else {
         open(&wide(winrust_common::THIS_PC));

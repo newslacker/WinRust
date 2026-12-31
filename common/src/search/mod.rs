@@ -15,6 +15,7 @@ use windows_sys::Win32::{
 };
 
 mod layout;
+mod everything;
 pub use layout::flip_layout;
 
 const ERROR_PIPE_BUSY: i32 = 231;
@@ -203,6 +204,11 @@ pub use wildcard::{is_wildcard, rank_text, wildcard_match};
 /// matches no file name): it is then asked the plain query. Either way the reply is filtered here too. None also for a
 /// drive that is excluded as a whole.
 pub fn ask_excluding(d: char, q: &str, rules: &[Exclude]) -> Option<io::Result<String>> {
+    if let Some(reply) = everything::drive(d, q, rules) { return Some(reply); }
+    ask_service(d, q, rules)
+}
+
+fn ask_service(d: char, q: &str, rules: &[Exclude]) -> Option<io::Result<String>> {
     let mine: Vec<&Exclude> = rules.iter().filter(|r| r.drive.is_none_or(|x| x == d)).collect();
     if mine.is_empty() {
         return ask(d, q);
@@ -221,10 +227,14 @@ pub fn ask_excluding(d: char, q: &str, rules: &[Exclude]) -> Option<io::Result<S
 /// matches first. Empty when no service runs and nothing pinned matches.
 pub fn ask_all(q: &str) -> Vec<String> {
     let rules = excludes();
-    let mut out: Vec<String> = drive_replies(&drive_letters(), |d| ask_excluding(d, q, &rules)?.ok())
+    // One CLI invocation per search, even with many mapped or virtual drives.
+    let mut out = everything::all(q, &rules).unwrap_or_default();
+    let missing: Vec<char> = drive_letters().into_iter().filter(|d| {
+        !out.iter().any(|p| p.as_bytes().get(1) == Some(&b':') && p.as_bytes()[0].eq_ignore_ascii_case(&(*d as u8)))
+    }).collect();
+    out.extend(drive_replies(&missing, |d| ask_service(d, q, &rules)?.ok())
         .into_iter()
-        .flat_map(|s| s.lines().filter(|l| !l.is_empty() && !l.starts_with("... ")).map(String::from).collect::<Vec<_>>())
-        .collect();
+        .flat_map(|s| s.lines().filter(|l| !l.is_empty() && !l.starts_with("... ")).map(String::from).collect::<Vec<_>>()));
     sort_paths(&mut out, q);
     pin_first(&mut out, q, &pins(), |p| Path::new(p).exists());
     out

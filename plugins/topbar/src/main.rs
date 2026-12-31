@@ -108,6 +108,7 @@ mod power;
 mod anim;
 mod edge;
 mod dim;
+mod focus;
 mod fullscreen;
 mod activate;
 mod attention;

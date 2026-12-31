@@ -130,6 +130,7 @@ pub(crate) unsafe fn bg_menu(h: HWND, at: Option<POINT>) {
         menu::item(m, 13, "\u{E81C}", t!("Группировать по дате", "Group by date", ar: "تجميع حسب التاريخ", ja: "日付でグループ化", pt: "Agrupar por data", zh: "按日期分组", es: "Agrupar por fecha", de: "Nach Datum gruppieren", fr: "Grouper par date", tr: "Tarihe göre grupla", tw: "依日期分組", uk: "Групувати за датою", pl: "Grupuj według daty"), group_by(&cur_dir()) == Some(Group::Date));
         menu::item(m, 58, "\u{E7C3}", t!("Группировать по типу", "Group by type", ar: "تجميع حسب النوع", ja: "種類でグループ化", pt: "Agrupar por tipo", zh: "按类型分组", es: "Agrupar por tipo", de: "Nach Typ gruppieren", fr: "Grouper par type", tr: "Türe göre grupla", tw: "依類型分組", ko: "유형별로 그룹화", uk: "Групувати за типом", pl: "Grupuj według typu"), group_by(&cur_dir()) == Some(Group::Type));
         menu::item(m, 32, "\u{E737}", t!("Все папки в одном окне", "All folders in one window", ar: "كل المجلدات في نافذة واحدة", ja: "すべてのフォルダーを 1 つのウィンドウで", pt: "Todas as pastas em uma janela", zh: "所有文件夹使用同一窗口", es: "Todas las carpetas en una ventana", de: "Alle Ordner in einem Fenster", fr: "Tous les dossiers dans une seule fenêtre", tr: "Tüm klasörler tek pencerede", tw: "所有資料夾使用同一視窗", uk: "Усі теки в одному вікні", pl: "Wszystkie foldery w jednym oknie"), single_marker().exists());
+        menu::item(m, 92, "\u{E8DE}", t!("Перемещать между дисками по умолчанию", "Move across drives by default"), crate::move_across_drives::enabled());
         start_dir::append(m, &cur_dir());
         smart::add_menu(m);
         if !smart::enabled() {
@@ -245,6 +246,7 @@ pub(crate) unsafe fn bg_menu(h: HWND, at: Option<POINT>) {
         49 => return flip_marker(&zip_default_marker()),
         63 => return ask_delete::flip(),
         70 => return ask_delete::flip_permanent_default(),
+        92 => return crate::move_across_drives::toggle(),
         57 => return flip_marker(&full_menu_marker()),
         64 => return switch_folder_program(h),
         16 => toggle_show_hidden(), // the reload below lists them
@@ -349,7 +351,7 @@ mod tests {
         let bg_ids: &[usize] = &[
             1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
             20, 21, 22, 23, 28, 29, 30, 31, 32, 33, 34, 35, 36, 40, 41, 42, 43, 44,
-            45, 46, 47, 48, 49, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 90, 91, MENU_MORE as usize,
+            45, 46, 47, 48, 49, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 90, 91, 92, MENU_MORE as usize,
         ];
         let ranges = [
             ("folder selection", selmenu::ALL..=selmenu::INVERT),

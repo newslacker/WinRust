@@ -7,7 +7,7 @@ use super::layout::{pin_tile_rect, start_vp_h, visible_pin_count};
 use super::rename::cancel_group_rename;
 
 /// Starting entry for an arrow press. With nothing chosen yet, Down/Right selects the first item and Up/Left the last.
-/// SEL=0 is only a default-Enter slot, not a prior selection: treating it as one made the first Down jump to item 2.
+/// Only the unfiltered page starts without a highlighted row.
 pub(super) fn navigation_origin(chosen: bool, selected: usize, total: usize, wp: usize) -> usize {
     if chosen {
         selected.min(total - 1)
@@ -61,7 +61,7 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
     let items = nav_items(&layout.nodes, layout.pin_count);
     let total = items.len();
     if total == 0 { return false; }
-    let was_chosen = CHOSEN.get();
+    let was_chosen = start_selection_active();
     let cur = navigation_origin(was_chosen, SEL.get(), total, wp);
     let Some(next) = next_start_sel(
         &items, cur, dir, layout.pin_count, layout.recent_count, layout.horizontal_recent, layout.all_cols,
@@ -76,6 +76,24 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
     SCROLL_Y.set(next_sy);
     true
 }
+#[test]
+fn single_down_from_highlighted_search_result_moves_to_second_row() {
+    use super::all_list::NavItem;
+    let old_query = QUERY.replace("you".into());
+    let old_chosen = CHOSEN.replace(false);
+    let rows = [0, 1].map(|sel| NavItem { sel, left: 0, right: 300, top: sel as i32 * 40 });
+    let down = || {
+        let selected = start_selection_active();
+        let cur = navigation_origin(selected, 0, rows.len(), VK_DOWN as usize);
+        if selected { next_start_sel(&rows, cur, NavDir::Down, 0, 0, false, 1).unwrap() } else { cur }
+    };
+    assert_eq!(down(), 1);
+    QUERY.set(String::new());
+    assert_eq!(down(), 0);
+    QUERY.set(old_query);
+    CHOSEN.set(old_chosen);
+}
+
 pub(in crate::fly) unsafe fn activate_start_sel(w: i32) -> bool {
     // Win7: sel is a row index (0..N in the left-column linear list).
     if crate::start_win7() {

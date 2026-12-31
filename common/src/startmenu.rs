@@ -10,6 +10,28 @@ use std::sync::OnceLock;
 /// Stored with the bar's other keyboard options, independently of the layout file.
 pub const IGNORE_DOUBLE_WIN_FILE: &str = "topbar-ignore-double-win.txt";
 
+// Older installed Settings builds rewrite start-menu.txt from just the two layout fields.
+// Keep position independent so changing grouping there cannot erase it.
+const POSITION_KEY: &str = r"HKCU\Software\WinRust\Enhancements";
+
+pub fn floating() -> bool {
+    use crate::style::{Style, bar_style};
+    crate::reg::get_dword(POSITION_KEY, "FloatingStart")
+        .map_or_else(|| matches!(bar_style(), Style::Win11Dark | Style::Win11Light), |v| v != 0)
+}
+
+pub fn set_floating(on: bool) -> bool {
+    crate::reg::set_dword(POSITION_KEY, "FloatingStart", u32::from(on))
+}
+
+pub fn include_closed_pins() -> bool {
+    crate::reg::get_dword(POSITION_KEY, "StartIncludeClosedPins") == Some(1)
+}
+
+pub fn set_include_closed_pins(on: bool) -> bool {
+    crate::reg::set_dword(POSITION_KEY, "StartIncludeClosedPins", u32::from(on))
+}
+
 pub fn ignore_double_win_label() -> &'static str {
     crate::t!("Игнорировать двойное нажатие Win", "Ignore double taps of the Windows key",
         ar: "تجاهل الضغط المزدوج على مفتاح Windows", ja: "Windows キーの 2 回押しを無視",

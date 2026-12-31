@@ -95,8 +95,11 @@ fn windows_recent(all: Vec<usize>) -> (Vec<usize>, Seg) {
 }
 
 pub(in crate::fly) fn filtered() -> Vec<usize> {
+    super::taskbar::sync();
     let (mut all, mut seg) = filtered_all();
-    if !crate::start_mac() {
+    if super::taskbar::enabled() && QUERY.with_borrow(|q| q.is_empty()) {
+        (all, seg) = super::taskbar::prepend(all);
+    } else if !crate::start_mac() {
         (all, seg) = windows_recent(all);
     }
     if !(crate::start_mac() && i18n::style::glass_cfg().favorites && QUERY.with_borrow(|q| q.is_empty())) {
@@ -119,7 +122,7 @@ fn sync_search_pins(apps: &mut Vec<AppEntry>, pins: &[String]) -> bool {
     let folded: Vec<String> = pins.iter().map(|p| p.to_lowercase()).collect();
     let before = apps.len();
     let catalog: Vec<String> = apps.iter().filter(|a| !a.pin_search && !a.is_group).map(|a| a.path_str.clone()).collect();
-    apps.retain(|a| !a.pin_search || (folded.iter().any(|p| a.path_is(p))
+    apps.retain(|a| a.taskbar_pin || !a.pin_search || (folded.iter().any(|p| a.path_is(p))
         && !catalog.iter().any(|p| same_start_app(p, &a.path_str))));
     let mut changed = apps.len() != before;
     for (path, key) in pins.iter().zip(&folded) {
@@ -220,6 +223,7 @@ fn filtered_all() -> (Vec<usize>, Seg) {
     } else {
         winrust_common::usage::with(|used| search(&apps, &q, |name| used.get(name).copied().unwrap_or(0)))
     };
+    let res = super::running::rank(&apps, &q, res);
     FILTER_CACHE.set(Some((key, res.clone(), seg)));
     (res, seg)
 }
@@ -234,6 +238,7 @@ pub(super) fn search(apps: &[AppEntry], q: &str, uses: impl Fn(&str) -> u32) -> 
         .iter()
         .enumerate()
         .filter(|(_, a)| !a.is_group)
+        .filter(|(_, a)| super::taskbar::search_entry(apps, a))
         .filter_map(|(i, a)| {
             // a Chinese name's pinyin (full and initials) matches after its own letters
             let s = score_query(&a.lower, &a.initials, &query)

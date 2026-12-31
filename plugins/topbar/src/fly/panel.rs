@@ -206,6 +206,7 @@ pub(crate) fn typed() -> Option<String> {
 
 /// Puts the just opened Start panel over the bar's search pill, its left edge at screen `x` (#228).
 pub(crate) fn move_over_pill(x: i32) {
+    if i18n::startmenu::floating() { return; }
     unsafe {
         at_main_bar(|mon, sys_mon| {
             let x = map_coord(x, sys_mon[0], sys_mon[2], mon[0], mon[2]);

@@ -14,15 +14,9 @@ pub(super) struct Hits { pub(super) rows: Vec<Row>, pub(super) more: String }
 pub(super) fn query_pipes(drives: &[char], q: &str) -> Option<Hits> {
     let mut hits = Hits { rows: vec![], more: String::new() };
     let mut indexed = false;
-    // Ask the service to drop the Recycle Bin itself (one exclusion line after the query, common/src/search.rs `request`),
-    // so deleted files cannot fill its 100-row cut. A service from before exclusions returns nothing for such a request:
-    // ask the plain query then and filter here.
-    let request = format!("{q}\n\\$Recycle.Bin");
-    let replies = search::drive_replies(drives, |d| {
-        let ask = |q: &str| search::ask(d, q).and_then(Result::ok);
-        let reply = ask(&request)?;
-        if reply.trim().is_empty() { ask(q) } else { Some(reply) }
-    });
+    // Use the same backend selection and legacy service fallback as Start.
+    let rules = [search::Exclude { drive: None, parts: vec!["$recycle.bin".into()] }];
+    let replies = search::drive_replies(drives, |d| search::ask_excluding(d, q, &rules).and_then(Result::ok));
     for reply in replies {
         indexed = true;
         for line in reply.lines() {

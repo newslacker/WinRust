@@ -36,6 +36,9 @@ fn rect(s: &St) -> RECT {
 pub(super) fn notice(s: &St) -> Option<(RECT, String)> {
     visible(s).then(|| {
         let drives = s.missing.iter().map(|d| format!("{d}:")).collect::<Vec<_>>().join(", ");
+        if s.needs_install && std::env::var_os("WINRUST_PORTABLE_FILES").is_some_and(|v| v == "1") {
+            return (rect(s), "WinRust Live   ·   Apps and calculator   ·   No bundled file index".to_owned());
+        }
         if s.needs_install { return (rect(s), format!("{}   ·   {}", labels::missing(&drives), labels::reinstall())); }
         let key = cached(Action::SearchIndex);
         let hint = if key.is_none() { String::new() } else { format!("   {}", key.display()) };

@@ -114,6 +114,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
                 crate::days::refresh();
             }
             Kind::Start => {
+                start_close::clear();
                 refresh_phys_kbd();
                 pinned_load(); // the search card (rs-launcher) can add to this list from another process
                 close_pin_group(null_mut(), false);
@@ -179,6 +180,8 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             } else {
                 (bar_top_y - if w7 { 0 } else { sc(8) } - h).max(mt + sc(8))
             };
+            let strip = if vert() || at_top() { bh } else { mb - bar_top_y };
+            let (x, fy) = start_position(k, (x, fy), mon, strip, w, h);
             let hw = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | if glass { 0 } else { WS_EX_LAYERED }, class.as_ptr(), null(), WS_POPUP, x, if animate { fy + sc(14) } else { fy }, w, h, null_mut(), null_mut(), GetModuleHandleW(null()), null());
             if hw.is_null() { return null_mut(); }
             if quiet {
@@ -234,6 +237,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             enqueue_missing_icons();
             T0.set(now_ms()); // start the fade with the complete list
         }
+        if k == Kind::Start { start::running::begin(hw); }
         if k == Kind::Start || k == Kind::Tools || glass {
             // The fade changes only opacity and position. Draw Start before it begins.
             // Glass: a layered window gets no paint message for being shown, so every panel but Start stayed empty
@@ -269,6 +273,7 @@ pub(crate) fn move_over_second_pill(bar: HWND, x: i32, top: bool) {
     unsafe {
         at_bar(bar, |b| {
             place_at_bar(Kind::Start, bar, b, top);
+            if i18n::startmenu::floating() { return; }
             let (w, h) = (sc(size(Kind::Start).0), sc(size(Kind::Start).1));
             // the bar is as wide as its monitor
             let (x, y) = (x.min(b.right - w - sc(8)).max(b.left + sc(8)), FIN.get().1);

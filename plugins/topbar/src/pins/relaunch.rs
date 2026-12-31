@@ -49,6 +49,12 @@ pub(crate) unsafe fn relaunch_of(w: HWND) -> Option<Relaunch> {
     Some(Relaunch { exe: expand_env(exe), args: args.into(), icon: win_relaunch_icon(w), id, name })
 }
 
+/// Start's taskbar rows use the same per-window relaunch identity as pinning a browser profile or web app.
+pub(crate) unsafe fn launch_window_relaunch(w: HWND) -> bool {
+    let Some(r) = relaunch_of(w) else { return false };
+    i18n::launch::new_instance(&r.exe, &r.args, "")
+}
+
 /// Writes the shortcut Windows' taskbar would make for it.
 unsafe fn write_link(r: &Relaunch, file: &std::path::Path) -> windows::core::Result<()> {
     let sl: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;

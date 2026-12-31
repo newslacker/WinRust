@@ -61,6 +61,7 @@ mod menus;
 mod openwith; // "Open with…": Windows' picker, else our own list of the file type's programs (#667)
 mod appchooser; // the "Choose an app" window of "Open with…": every app that can open the file, a search field, "Browse…" last
 mod drop_effect;
+mod move_across_drives;
 mod startup; mod navigate; mod home;
 use home::{HOME, home_label, is_home, is_home_address};
 mod rowicons; mod thumbicons; // the icons of the file list and thumbnail placeholders, read in the background

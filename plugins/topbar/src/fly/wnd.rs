@@ -204,7 +204,13 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 InvalidateRect(hw, null(), 0);
             }
         }
+        start::running::READY if k == Kind::Start => {
+            if start::running::receive() {
+                InvalidateRect(hw, null(), 0);
+            }
+        }
         WM_APP_APPS => {
+            if k == Kind::Start { start::running::refresh(hw); }
             if wp == 1 && k == Kind::Start {
                 // an uninstalled app's pins are gone: an open group or a drag may point at another tile now
                 PINNED_GEN.set(PINNED_GEN.get().wrapping_add(1));
@@ -309,6 +315,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             return wnd_mouse::on_mouse(hw, msg, wp, lp, k, x, y);
         }
         WM_CONTEXTMENU if k == Kind::Mixer && lp == -1 => mixer::context::keyboard(hw),
+        WM_KEYDOWN | WM_SYSKEYDOWN if k == Kind::Start && start_close::handle(hw, wp, lp) => return 0,
         WM_KEYDOWN | WM_CHAR => {
             return wnd_key::on_key(hw, msg, wp, lp, k);
         }

@@ -109,6 +109,7 @@ macro_rules! actions {
 use {MOD_ALT as A, MOD_CONTROL as C, MOD_SHIFT as S, MOD_WIN as W};
 
 actions! {
+    BarFocusMode, "topbar.focus_mode", Topbar, true, (C | A, 0x79), ("Режим фокусировки", "Focus mode", "フォーカスモード", "Modo de foco", "专注模式", "專注模式", "Режим фокусування", "Modo de enfoque", "Mode concentration", "Fokusmodus", "Odak modu", "وضع التركيز", "Tryb skupienia");
     SearchOpen, "search.open", Search, true, (A, 0x20), ("Открыть поиск", "Open search", "検索を開く", "Abrir pesquisa", "打开文件搜索", "開啟檔案搜尋", "Відкрити пошук", "Abrir búsqueda", "Ouvrir la recherche", "Suche öffnen", "Aramayı aç", "فتح البحث", "Otwórz wyszukiwanie");
     SearchWinS, "search.win_s", Search, true, (W, 0x53), ("Поиск (второй вариант)", "Open search (alternative)", "検索を開く（予備）", "Abrir pesquisa (alternativa)", "打开搜索（备用）", "開啟搜尋（備用）", "Відкрити пошук (запасний)", "Abrir búsqueda (alternativa)", "Ouvrir la recherche (autre)", "Suche öffnen (alternativ)", "Aramayı aç (alternatif)", "فتح البحث (بديل)", "Otwórz wyszukiwanie (alternatywnie)");
     SearchRun, "search.run", Search, true, (W, 0x52), ("Окно «Выполнить»", "Open Run", "「ファイル名を指定して実行」を開く", "Abrir Executar", "打开运行框", "開啟「執行」視窗", "Вікно «Виконати»", "Abrir Ejecutar", "Ouvrir Exécuter", "Ausführen öffnen", "Çalıştır'ı aç", "فتح «تشغيل»", "Otwórz okno Uruchamianie");
@@ -203,9 +204,20 @@ actions! {
     DiskUp, "wiztree.up", WizTree, false, (0, 0x08), ("На уровень вверх", "Up one level", "上の階層へ", "Subir um nível", "返回上级", "移至上一層", "На рівень угору", "Subir un nivel", "Niveau supérieur", "Eine Ebene höher", "Bir düzey yukarı", "الصعود مستوى واحدًا", "Poziom wyżej");
     DiskRefresh, "wiztree.refresh", WizTree, false, (0, 0x74), ("Сканировать заново", "Rescan", "再スキャン", "Examinar novamente", "重新扫描", "重新掃描", "Сканувати заново", "Volver a analizar", "Analyser à nouveau", "Erneut scannen", "Yeniden tara", "إعادة الفحص", "Skanuj ponownie");
     DiskNextDrive, "wiztree.next_drive", WizTree, false, (0, 0x09), ("Следующий диск", "Next drive", "次のドライブ", "Próxima unidade", "下一个驱动器", "下一個磁碟機", "Наступний диск", "Unidad siguiente", "Lecteur suivant", "Nächstes Laufwerk", "Sonraki sürücü", "محرك الأقراص التالي", "Następny dysk");
+    StartCloseSelected, "topbar.start_close_selected", Topbar, false, (C, 0x57), ("Закрыть выбранное окно в меню Пуск", "Close the selected window in Start", "スタートで選択したウィンドウを閉じる", "Fechar a janela selecionada em Iniciar", "关闭开始菜单中选中的窗口", "關閉開始功能表中選取的視窗", "Закрити вибране вікно в меню Пуск", "Cerrar la ventana seleccionada en Inicio", "Fermer la fenêtre sélectionnée dans Démarrer", "Ausgewähltes Fenster im Startmenü schließen", "Başlat’ta seçili pencereyi kapat", "إغلاق النافذة المحددة في قائمة ابدأ", "Zamknij wybrane okno w menu Start");
 }
 
 pub type Table = [Shortcut; ALL.len()];
+
+impl Action {
+    /// Start opens directly into text input. Typing, including Shift+letter, must never close a window.
+    pub fn accepts_binding(self, key: Shortcut) -> bool {
+        if self == Self::StartCloseSelected {
+            return key.is_none() || key.mods & (C | A) != 0 || (0x70..=0x87).contains(&key.vk);
+        }
+        !self.global() || key.valid_global()
+    }
+}
 
 pub fn defaults() -> Table {
     ALL.map(Action::default)
@@ -221,7 +233,7 @@ pub fn parse_table(text: &str) -> Table {
         }
         let Some((id, v)) = l.split_once('=') else { continue };
         if let Some(a) = ALL.into_iter().find(|a| a.id() == id.trim()) {
-            if let Some(s) = Shortcut::parse(v, a.global()) {
+            if let Some(s) = Shortcut::parse(v, a.global()).filter(|&s| a.accepts_binding(s)) {
                 t[a as usize] = s;
             }
         }

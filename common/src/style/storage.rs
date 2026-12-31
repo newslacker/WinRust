@@ -13,12 +13,23 @@ pub const SHARED_FILES: &[&str] = &[
     "windows-looks.txt", "tray-all.txt", "alttab-monitor.txt", "ui-font.txt", "corners.txt",
 ];
 
-/// %ProgramData%\WinRust, where shared look and bar settings live.
+fn profile_dir(value: Option<std::ffi::OsString>, elevated: bool) -> Option<PathBuf> {
+    if elevated { return None; }
+    value.map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+/// A managed per-user look profile, otherwise %ProgramData%\WinRust.
+/// An elevated component never follows a user-controlled profile directory.
 pub fn data_dir() -> Option<PathBuf> {
+    if let Some(profile) = profile_dir(std::env::var_os("WINRUST_PROFILE_DIR"), crate::launch::elevated())
+        .filter(|p| p.is_dir())
+    {
+        return Some(profile);
+    }
     Some(PathBuf::from(crate::launch::program_data_dir()).join("WinRust"))
 }
 
-/// %ProgramData%\WinRust\`name`.
+/// `name` inside the current look profile.
 pub fn data_file(name: &str) -> Option<PathBuf> {
     data_dir().map(|d| d.join(name))
 }
@@ -158,6 +169,21 @@ pub(super) fn write_file_in(dir: Option<&Path>, name: &str, text: &str) -> io::R
 
 pub(crate) fn write_file(name: &str, text: &str) -> io::Result<()> {
     write_file_in(data_dir().as_deref(), name, text)
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    #[test]
+    fn private_profile_requires_an_absolute_path_and_normal_permissions() {
+        let p = std::ffi::OsString::from(r"C:\Users\example\AppData\Local\WinRustLive\visual-profile");
+        assert_eq!(profile_dir(Some(p.clone()), false), Some(PathBuf::from(p.clone())));
+        assert!(profile_dir(Some(p), true).is_none());
+        assert!(profile_dir(Some("relative".into()), false).is_none());
+        assert!(profile_dir(Some("".into()), false).is_none());
+        assert!(profile_dir(None, false).is_none());
+    }
 }
 
 pub(super) fn is_writable_in(dir: Option<&Path>, name: &str) -> bool {

@@ -24,7 +24,11 @@ pub(crate) unsafe fn click(h: i32, left: bool, mid: bool) {
         }
         SEARCH if left => {
             // our search (rs-launcher listens for Alt+Space); without it the Start panel's own search
-            let exe = std::env::var_os("ProgramFiles").map(|p| PathBuf::from(p).join(r"rs-search\rs-launcher.exe")).filter(|p| p.is_file());
+            let exe = if std::env::var_os("WINRUST_PORTABLE_FILES").is_some_and(|v| v == "1") && !winrust_common::launch::elevated() {
+                std::env::current_exe().ok().map(|p| p.with_file_name("rs-launcher.exe"))
+            } else {
+                std::env::var_os("ProgramFiles").map(|p| PathBuf::from(p).join(r"rs-search\rs-launcher.exe"))
+            }.filter(|p| p.is_file());
             if let Some(exe) = exe {
                 if !open_launcher() {
                     // killed: restart it; faked Alt+Space opens the window menu (#291)

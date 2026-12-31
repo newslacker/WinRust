@@ -223,6 +223,8 @@ mod tests {
             pos(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Switch(_, _, Op::MiniButton)))),
             pos(|r| matches!(r, Row::Switch(_, _, Op::StartList))),
             pos(|r| matches!(r, Row::Switch(_, _, Op::StartGroups))),
+            pos(|r| matches!(r, Row::Switch(_, _, Op::StartFloating))),
+            pos(|r| matches!(r, Row::Switch(_, _, Op::StartIncludeClosed))),
             pos(|r| matches!(r, Row::Item(_, _, Cmd::ThemesPage))),
             pos(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Toggle { name: "AppsUseLightTheme", .. }))),
             pos(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Toggle { name: "SystemUsesLightTheme", .. }))),

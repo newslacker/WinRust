@@ -120,13 +120,36 @@ pub fn wlan_api() -> bool {
     *OK.get_or_init(|| !load_system_dll("wlanapi.dll").is_null()) // stays loaded for the delay-load stubs
 }
 
-/// The installed rust-explorer.
+fn bundled_shell(exe: &std::path::Path) -> bool {
+    ["winrust-stable.marker", "winrust-dev.marker", "winrust-live.marker"]
+        .iter().any(|name| exe.with_file_name(name).is_file())
+}
+
+/// Stable and Development each use their own Explorer.
 pub fn file_manager() -> Option<PathBuf> {
+    if !launch::elevated()
+        && let Ok(bar) = std::env::current_exe()
+        && bar.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("topbar.exe"))
+        && (std::env::var_os("WINRUST_START_TRIAL").is_some_and(|s| s == "1")
+            || bundled_shell(&bar))
+    {
+        let explorer = bar.with_file_name("rust-explorer.exe");
+        if explorer.is_file() { return Some(explorer); }
+    }
     Some(PathBuf::from(launch::program_files_dir()).join(r"rust-explorer\rust-explorer.exe")).filter(|p| p.is_file())
 }
 
 /// Redirect Windows Explorer entry points only while the replacement is enabled.
 pub fn replacement_file_manager() -> Option<PathBuf> {
+    // A portable install owns Win+E in its own taskbar only. Keep the
+    // Windows shell and the user's Explorer associations intact.
+    if std::env::var_os("WINRUST_PORTABLE_FILES").is_some_and(|v| v == "1")
+        && let Some(path) = file_manager()
+        && bundled_shell(&path)
+        && std::env::current_exe().is_ok_and(|exe| exe.parent() == path.parent())
+    {
+        return Some(path);
+    }
     (reg::get_dword(r"HKCU\Software\rs-shell", "ReplaceExplorer") == Some(1)).then(file_manager).flatten()
 }
 

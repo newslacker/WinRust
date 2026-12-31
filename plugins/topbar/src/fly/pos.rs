@@ -192,6 +192,25 @@ pub(super) fn over_bar_x(k: Kind, (left, right): (i32, i32), w: i32, start_left:
     }
 }
 
+/// Leave twice as much space below as above. Work in the target monitor's physical
+/// coordinates so Start stays clear of its taskbar even at mixed DPI.
+fn upper_center([l, t, r, b]: [i32; 4], w: i32, h: i32) -> (i32, i32) {
+    (l + (r - l - w).max(0) / 2, t + (b - t - h).max(0) / 3)
+}
+
+pub(super) fn start_position(k: Kind, anchored: (i32, i32), mon: [i32; 4], strip: i32, w: i32, h: i32) -> (i32, i32) {
+    if k != Kind::Start || !i18n::startmenu::floating() { return anchored; }
+    let work = crate::workarea::work_edge(mon, strip.max(0), crate::second::current_edge());
+    upper_center(work, w, h)
+}
+
+#[test]
+fn floating_start_uses_monitor_origin_and_remaining_room() {
+    assert_eq!(upper_center([0, 0, 3840, 2100], 700, 800), (1570, 433));
+    assert_eq!(upper_center([-1920, -300, 0, 720], 840, 960), (-1380, -280));
+    assert_eq!(upper_center([50, 60, 610, 700], 560, 640), (50, 60));
+}
+
 pub(super) unsafe fn place_at_bar(k: Kind, bar_hwnd: HWND, bar: RECT, top: bool) {
     let mut mi: MONITORINFO = zeroed();
     mi.cbSize = size_of::<MONITORINFO>() as u32;
@@ -206,6 +225,7 @@ pub(super) unsafe fn place_at_bar(k: Kind, bar_hwnd: HWND, bar: RECT, top: bool)
     let start_left = crate::mac_dock() || i18n::style::align_left();
     let start_y = if k == Kind::Start && edge.is_vert() { crate::second::start_y(bar_hwnd) } else { None };
     let (x, y) = crate::second::panel_pos(k == Kind::Start, mon, br, w, h, start_left, start_y, sc(8), edge);
+    let (x, y) = mon.map_or((x, y), |m| start_position(k, (x, y), m, crate::workarea::strip_on_edge(m, br, edge), w, h));
     FIN.set((x, y));
     FIN_TOP.set(top);
     settle(k, x, y, w, h);

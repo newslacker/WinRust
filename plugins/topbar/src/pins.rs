@@ -5,7 +5,7 @@ use super::*;
 
 
 mod relaunch;
-pub(crate) use relaunch::{pin_relaunch, relaunch_of};
+pub(crate) use relaunch::{launch_window_relaunch, pin_relaunch, relaunch_of};
 mod args;
 pub(crate) use args::pin_window;
 mod load;
